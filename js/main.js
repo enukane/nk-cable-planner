@@ -93,6 +93,7 @@ class Application {
     });
     document.getElementById('show-labels').addEventListener('change', () => this.handleSettingsChange());
     document.getElementById('show-grid').addEventListener('change', () => this.handleSettingsChange());
+    document.getElementById('show-legend').addEventListener('change', () => this.handleSettingsChange());
 
     // タブ切替
     document.getElementById('tab-devices').addEventListener('click', () => this.switchTab('devices'));
@@ -761,12 +762,14 @@ class Application {
     const roundingMode = document.querySelector('input[name="rounding"]:checked').value === 'on';
     const showLabels = document.getElementById('show-labels').checked;
     const showGrid = document.getElementById('show-grid').checked;
+    const showLegend = document.getElementById('show-legend').checked;
 
     this.projectManager.updateSettings({
       marginRate,
       roundingMode,
       showLabels,
-      showGrid
+      showGrid,
+      showLegend
     });
 
     this.saveToLocalStorage();
@@ -1319,6 +1322,7 @@ class Application {
     document.querySelector(`input[name="rounding"][value="${settings.roundingMode ? 'on' : 'off'}"]`).checked = true;
     document.getElementById('show-labels').checked = settings.showLabels;
     document.getElementById('show-grid').checked = settings.showGrid;
+    document.getElementById('show-legend').checked = settings.showLegend !== undefined ? settings.showLegend : true;
   }
 
   /**

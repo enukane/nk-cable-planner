@@ -15,7 +15,8 @@ export class ProjectManager {
       marginRate: CONSTANTS.DEFAULT_MARGIN_RATE,
       roundingMode: CONSTANTS.DEFAULT_ROUNDING_MODE,
       showLabels: CONSTANTS.DEFAULT_SHOW_LABELS,
-      showGrid: CONSTANTS.DEFAULT_SHOW_GRID
+      showGrid: CONSTANTS.DEFAULT_SHOW_GRID,
+      showLegend: CONSTANTS.DEFAULT_SHOW_LEGEND
     };
   }
 
@@ -150,7 +151,8 @@ export class ProjectManager {
       marginRate: CONSTANTS.DEFAULT_MARGIN_RATE,
       roundingMode: CONSTANTS.DEFAULT_ROUNDING_MODE,
       showLabels: CONSTANTS.DEFAULT_SHOW_LABELS,
-      showGrid: CONSTANTS.DEFAULT_SHOW_GRID
+      showGrid: CONSTANTS.DEFAULT_SHOW_GRID,
+      showLegend: CONSTANTS.DEFAULT_SHOW_LEGEND
     };
   }
 

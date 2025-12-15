@@ -447,6 +447,160 @@ export class CanvasRenderer {
   }
 
   /**
+   * 凡例を描画
+   */
+  drawLegend() {
+    if (!this.projectManager.settings.showLegend) {
+      return;
+    }
+
+    const devices = this.projectManager.deviceManager.getAllDevices();
+    const cables = this.projectManager.cableManager.getAllCables();
+
+    // デバイスタイプとケーブルタイプを収集
+    const deviceTypes = new Map();
+    const cableTypes = new Map();
+
+    devices.forEach(device => {
+      const key = device.type;
+      if (!deviceTypes.has(key)) {
+        let typeName = device.type === 'custom' && device.customTypeName
+          ? device.customTypeName
+          : CONSTANTS.DEVICE_TYPE_NAMES[device.type];
+
+        deviceTypes.set(key, {
+          name: typeName,
+          color: device.color,
+          type: device.type,
+          shape: device.type === 'power_outlet' || device.type === 'lan_patch'
+            ? 'square'
+            : device.type === 'custom'
+              ? 'triangle'
+              : 'circle'
+        });
+      }
+    });
+
+    cables.forEach(cable => {
+      let typeName = cable.cableType || 'LAN';
+      if (cable.cableType === 'Custom' && cable.customTypeName) {
+        typeName = cable.customTypeName;
+      }
+
+      if (!cableTypes.has(typeName)) {
+        cableTypes.set(typeName, {
+          name: typeName,
+          color: cable.color
+        });
+      }
+    });
+
+    // 凡例を描画
+    this.ctx.save();
+
+    const startX = 10;
+    const startY = 10;
+    const lineHeight = 25;
+    const iconSize = 16;
+    let currentY = startY;
+
+    // 背景
+    const totalItems = deviceTypes.size + cableTypes.size + 2; // +2 for headers
+    const legendHeight = totalItems * lineHeight + 20;
+    const legendWidth = 200;
+
+    this.ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+    this.ctx.fillRect(startX, startY, legendWidth, legendHeight);
+    this.ctx.strokeStyle = '#000000';
+    this.ctx.lineWidth = 2;
+    this.ctx.strokeRect(startX, startY, legendWidth, legendHeight);
+
+    // デバイスセクション
+    if (deviceTypes.size > 0) {
+      currentY += 15;
+      this.ctx.fillStyle = '#000000';
+      this.ctx.font = 'bold 14px sans-serif';
+      this.ctx.textAlign = 'left';
+      this.ctx.textBaseline = 'middle';
+      this.ctx.fillText('Devices', startX + 10, currentY);
+      currentY += lineHeight;
+
+      deviceTypes.forEach((info, key) => {
+        // アイコンを描画
+        const iconX = startX + 20;
+        const iconY = currentY;
+
+        this.ctx.fillStyle = info.color;
+
+        if (info.shape === 'square') {
+          const halfSize = iconSize / 2;
+          this.ctx.fillRect(iconX - halfSize, iconY - halfSize, iconSize, iconSize);
+          this.ctx.strokeStyle = '#000000';
+          this.ctx.lineWidth = 1;
+          this.ctx.strokeRect(iconX - halfSize, iconY - halfSize, iconSize, iconSize);
+        } else if (info.shape === 'triangle') {
+          const halfSize = iconSize / 2;
+          this.ctx.beginPath();
+          this.ctx.moveTo(iconX, iconY - halfSize);
+          this.ctx.lineTo(iconX - halfSize, iconY + halfSize);
+          this.ctx.lineTo(iconX + halfSize, iconY + halfSize);
+          this.ctx.closePath();
+          this.ctx.fill();
+          this.ctx.strokeStyle = '#000000';
+          this.ctx.lineWidth = 1;
+          this.ctx.stroke();
+        } else {
+          this.ctx.beginPath();
+          this.ctx.arc(iconX, iconY, iconSize / 2, 0, Math.PI * 2);
+          this.ctx.fill();
+          this.ctx.strokeStyle = '#000000';
+          this.ctx.lineWidth = 1;
+          this.ctx.stroke();
+        }
+
+        // テキストを描画
+        this.ctx.fillStyle = '#000000';
+        this.ctx.font = '12px sans-serif';
+        this.ctx.fillText(info.name, startX + 45, currentY);
+
+        currentY += lineHeight;
+      });
+    }
+
+    // ケーブルセクション
+    if (cableTypes.size > 0) {
+      currentY += 5;
+      this.ctx.fillStyle = '#000000';
+      this.ctx.font = 'bold 14px sans-serif';
+      this.ctx.fillText('Cables', startX + 10, currentY);
+      currentY += lineHeight;
+
+      cableTypes.forEach((info, typeName) => {
+        // 線を描画
+        const lineX1 = startX + 15;
+        const lineX2 = startX + 35;
+        const lineY = currentY;
+
+        this.ctx.strokeStyle = info.color;
+        this.ctx.lineWidth = 3;
+        this.ctx.beginPath();
+        this.ctx.moveTo(lineX1, lineY);
+        this.ctx.lineTo(lineX2, lineY);
+        this.ctx.stroke();
+
+        // テキストを描画
+        this.ctx.fillStyle = '#000000';
+        this.ctx.font = '12px sans-serif';
+        this.ctx.fillText(info.name, startX + 45, currentY);
+
+        currentY += lineHeight;
+      });
+    }
+
+    this.ctx.restore();
+  }
+
+  /**
    * 全体を描画
    */
   render() {
@@ -457,6 +611,7 @@ export class CanvasRenderer {
     this.drawCables();
     this.drawDevices();
     this.drawDeviceLabels();
+    this.drawLegend();
   }
 
   /**

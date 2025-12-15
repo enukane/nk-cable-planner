@@ -113,6 +113,7 @@ export const CONSTANTS = {
   DEFAULT_ROUNDING_MODE: true,
   DEFAULT_SHOW_LABELS: true,
   DEFAULT_SHOW_GRID: false,
+  DEFAULT_SHOW_LEGEND: true,
 
   // ローカルストレージキー
   STORAGE_KEY: 'cableProjectData',
