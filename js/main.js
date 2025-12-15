@@ -200,7 +200,25 @@ class Application {
     const canvasY = event.clientY - rect.top;
     const realPos = this.renderer.canvasToReal(canvasX, canvasY);
 
-    if (this.state.isSpacePressed || event.button === 1 || this.state.currentMode === CONSTANTS.MODES.PAN) {
+    // PANモードの場合、まずデバイスをチェック
+    if (this.state.currentMode === CONSTANTS.MODES.PAN) {
+      const device = this.deviceManager.getDeviceAtPosition(realPos.x, realPos.y, CONSTANTS.DEVICE_ICON_SIZE / 2);
+      if (device) {
+        // デバイスを選択
+        this.renderer.selectedDeviceId = device.id;
+        this.render();
+        this.updateUI();
+        return;
+      }
+      // デバイス以外をクリックした場合はパン開始
+      this.state.isDragging = true;
+      this.state.dragStartX = event.clientX - this.renderer.panX;
+      this.state.dragStartY = event.clientY - this.renderer.panY;
+      this.canvas.classList.add('panning');
+      return;
+    }
+
+    if (this.state.isSpacePressed || event.button === 1) {
       // パン開始
       this.state.isDragging = true;
       this.state.dragStartX = event.clientX - this.renderer.panX;

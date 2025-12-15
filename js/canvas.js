@@ -383,49 +383,67 @@ export class CanvasRenderer {
     this.ctx.translate(this.panX, this.panY);
     this.ctx.scale(this.zoom, this.zoom);
 
+    // 選択されていないデバイスを先に描画
     devices.forEach(device => {
-      // 電源アウトレットとLANパッチは名前を表示しない
-      if (device.type === 'power_outlet' || device.type === 'lan_patch' || !device.name) {
-        return;
+      if (device.id === this.selectedDeviceId) {
+        return; // 選択デバイスはスキップ
       }
-
-      const radius = CONSTANTS.DEVICE_ICON_SIZE / 2;
-      const textY = device.y + radius + 5 / this.zoom;
-
-      // テキストサイズを測定
-      this.ctx.font = `${12 / this.zoom}px sans-serif`;
-      const textMetrics = this.ctx.measureText(device.name);
-      const textWidth = textMetrics.width;
-      const textHeight = 14 / this.zoom;
-      const padding = 4 / this.zoom;
-
-      // 白背景を描画
-      this.ctx.fillStyle = '#FFFFFF';
-      this.ctx.fillRect(
-        device.x - textWidth / 2 - padding,
-        textY - padding,
-        textWidth + padding * 2,
-        textHeight + padding * 2
-      );
-
-      // 枠線を描画
-      this.ctx.strokeStyle = '#000000';
-      this.ctx.lineWidth = 1 / this.zoom;
-      this.ctx.strokeRect(
-        device.x - textWidth / 2 - padding,
-        textY - padding,
-        textWidth + padding * 2,
-        textHeight + padding * 2
-      );
-
-      // 機器名を表示
-      this.ctx.fillStyle = '#000000';
-      this.ctx.textAlign = 'center';
-      this.ctx.textBaseline = 'top';
-      this.ctx.fillText(device.name, device.x, textY);
+      this.drawDeviceLabel(device);
     });
 
+    // 選択されたデバイスを最後に描画（最前面）
+    const selectedDevice = devices.find(device => device.id === this.selectedDeviceId);
+    if (selectedDevice) {
+      this.drawDeviceLabel(selectedDevice);
+    }
+
     this.ctx.restore();
+  }
+
+  /**
+   * 個別の機器ラベルを描画
+   */
+  drawDeviceLabel(device) {
+    // 電源アウトレットとLANパッチは名前を表示しない
+    if (device.type === 'power_outlet' || device.type === 'lan_patch' || !device.name) {
+      return;
+    }
+
+    const radius = CONSTANTS.DEVICE_ICON_SIZE / 2;
+    const textY = device.y + radius + 5 / this.zoom;
+
+    // テキストサイズを測定
+    this.ctx.font = `${12 / this.zoom}px sans-serif`;
+    const textMetrics = this.ctx.measureText(device.name);
+    const textWidth = textMetrics.width;
+    const textHeight = 14 / this.zoom;
+    const padding = 4 / this.zoom;
+
+    // 白背景を描画
+    this.ctx.fillStyle = '#FFFFFF';
+    this.ctx.fillRect(
+      device.x - textWidth / 2 - padding,
+      textY - padding,
+      textWidth + padding * 2,
+      textHeight + padding * 2
+    );
+
+    // 枠線を描画（選択されている場合は赤、そうでなければ黒）
+    const isSelected = device.id === this.selectedDeviceId;
+    this.ctx.strokeStyle = isSelected ? '#FF0000' : '#000000';
+    this.ctx.lineWidth = (isSelected ? 2 : 1) / this.zoom;
+    this.ctx.strokeRect(
+      device.x - textWidth / 2 - padding,
+      textY - padding,
+      textWidth + padding * 2,
+      textHeight + padding * 2
+    );
+
+    // 機器名を表示
+    this.ctx.fillStyle = '#000000';
+    this.ctx.textAlign = 'center';
+    this.ctx.textBaseline = 'top';
+    this.ctx.fillText(device.name, device.x, textY);
   }
 
   /**
