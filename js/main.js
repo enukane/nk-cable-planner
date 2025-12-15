@@ -59,6 +59,7 @@ class Application {
 
     // ツールボタン
     document.getElementById('btn-load-image').addEventListener('click', () => this.handleLoadImage());
+    document.getElementById('btn-pan').addEventListener('click', () => this.setMode(CONSTANTS.MODES.PAN));
     document.getElementById('btn-scale').addEventListener('click', () => this.setMode(CONSTANTS.MODES.SCALE));
     document.getElementById('btn-device').addEventListener('click', () => this.setMode(CONSTANTS.MODES.DEVICE));
     document.getElementById('btn-cable-detail').addEventListener('click', () => this.setMode(CONSTANTS.MODES.CABLE_DETAIL));
@@ -124,6 +125,7 @@ class Application {
     document.querySelectorAll('.tool-btn').forEach(btn => btn.classList.remove('active'));
 
     const modeButtonMap = {
+      [CONSTANTS.MODES.PAN]: 'btn-pan',
       [CONSTANTS.MODES.SCALE]: 'btn-scale',
       [CONSTANTS.MODES.DEVICE]: 'btn-device',
       [CONSTANTS.MODES.CABLE_DETAIL]: 'btn-cable-detail',
@@ -198,7 +200,7 @@ class Application {
     const canvasY = event.clientY - rect.top;
     const realPos = this.renderer.canvasToReal(canvasX, canvasY);
 
-    if (this.state.isSpacePressed || event.button === 1) {
+    if (this.state.isSpacePressed || event.button === 1 || this.state.currentMode === CONSTANTS.MODES.PAN) {
       // パン開始
       this.state.isDragging = true;
       this.state.dragStartX = event.clientX - this.renderer.panX;

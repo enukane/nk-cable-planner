@@ -124,6 +124,7 @@ export const CONSTANTS = {
   // 操作モード
   MODES: {
     VIEW: 'view',
+    PAN: 'pan',
     SCALE: 'scale',
     DEVICE: 'device',
     CABLE_DETAIL: 'cable-detail',
