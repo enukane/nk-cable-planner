@@ -14,7 +14,8 @@ export class ProjectManager {
     this.settings = {
       marginRate: CONSTANTS.DEFAULT_MARGIN_RATE,
       roundingMode: CONSTANTS.DEFAULT_ROUNDING_MODE,
-      showLabels: CONSTANTS.DEFAULT_SHOW_LABELS,
+      showDeviceLabels: CONSTANTS.DEFAULT_SHOW_DEVICE_LABELS,
+      showCableLabels: CONSTANTS.DEFAULT_SHOW_CABLE_LABELS,
       showGrid: CONSTANTS.DEFAULT_SHOW_GRID,
       showLegend: CONSTANTS.DEFAULT_SHOW_LEGEND
     };
@@ -132,6 +133,15 @@ export class ProjectManager {
 
     if (data.settings) {
       this.settings = { ...data.settings };
+
+      // 後方互換性: 古いshowLabels設定を新しい設定に変換
+      if (data.settings.showLabels !== undefined &&
+          data.settings.showDeviceLabels === undefined &&
+          data.settings.showCableLabels === undefined) {
+        this.settings.showDeviceLabels = data.settings.showLabels;
+        this.settings.showCableLabels = data.settings.showLabels;
+      }
+
       this.cableManager.applySettings({
         marginRate: this.settings.marginRate,
         roundingMode: this.settings.roundingMode
@@ -150,7 +160,8 @@ export class ProjectManager {
     this.settings = {
       marginRate: CONSTANTS.DEFAULT_MARGIN_RATE,
       roundingMode: CONSTANTS.DEFAULT_ROUNDING_MODE,
-      showLabels: CONSTANTS.DEFAULT_SHOW_LABELS,
+      showDeviceLabels: CONSTANTS.DEFAULT_SHOW_DEVICE_LABELS,
+      showCableLabels: CONSTANTS.DEFAULT_SHOW_CABLE_LABELS,
       showGrid: CONSTANTS.DEFAULT_SHOW_GRID,
       showLegend: CONSTANTS.DEFAULT_SHOW_LEGEND
     };

@@ -22,8 +22,10 @@ describe('プロジェクト管理', () => {
       expect(projectManager.settings).toEqual({
         marginRate: 10,
         roundingMode: true,
-        showLabels: true,
-        showGrid: false
+        showDeviceLabels: true,
+        showCableLabels: true,
+        showGrid: false,
+        showLegend: true
       });
     });
   });
@@ -97,9 +99,16 @@ describe('プロジェクト管理', () => {
       expect(projectManager.settings.roundingMode).toBe(false);
     });
 
-    it('ラベル表示を変更できる', () => {
-      projectManager.updateSettings({ showLabels: false });
-      expect(projectManager.settings.showLabels).toBe(false);
+    it('機器ラベル表示を変更できる', () => {
+      projectManager.updateSettings({ showDeviceLabels: false });
+      expect(projectManager.settings.showDeviceLabels).toBe(false);
+      expect(projectManager.settings.showCableLabels).toBe(true);
+    });
+
+    it('配線ラベル表示を変更できる', () => {
+      projectManager.updateSettings({ showCableLabels: false });
+      expect(projectManager.settings.showCableLabels).toBe(false);
+      expect(projectManager.settings.showDeviceLabels).toBe(true);
     });
 
     it('グリッド表示を変更できる', () => {
@@ -178,6 +187,18 @@ describe('プロジェクト管理', () => {
       expect(projectManager.scale).toEqual(data.scale);
       expect(deviceManager.getAllDevices()).toHaveLength(1);
       expect(projectManager.settings.marginRate).toBe(15);
+    });
+
+    it('古いshowLabels設定が新しい設定に変換される', () => {
+      projectManager.importData({
+        version: '1.0',
+        devices: [],
+        cables: [],
+        settings: { marginRate: 10, roundingMode: true, showLabels: false, showGrid: false }
+      });
+
+      expect(projectManager.settings.showDeviceLabels).toBe(false);
+      expect(projectManager.settings.showCableLabels).toBe(false);
     });
 
     it('バージョンチェックが機能する', () => {

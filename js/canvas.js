@@ -286,10 +286,8 @@ export class CanvasRenderer {
       this.ctx.lineTo(toDevice.x, toDevice.y);
       this.ctx.stroke();
 
-      // ラベル表示
-      if (this.projectManager.settings.showLabels) {
-        this.drawCableLabel(cable, fromDevice, toDevice);
-      }
+      // ラベル表示（表示可否はdrawCableLabel内で判定）
+      this.drawCableLabel(cable, fromDevice, toDevice);
     });
 
     this.ctx.restore();
@@ -302,6 +300,11 @@ export class CanvasRenderer {
    * @param {Object} toDevice - 終点機器
    */
   drawCableLabel(cable, fromDevice, toDevice) {
+    // showCableLabels設定がオフの場合は表示しない
+    if (!this.projectManager.settings.showCableLabels) {
+      return;
+    }
+
     // ラベル位置（中間点）
     const midX = (fromDevice.x + toDevice.x) / 2;
     const midY = (fromDevice.y + toDevice.y) / 2;
@@ -372,8 +375,8 @@ export class CanvasRenderer {
    * 機器名を描画（最前面）
    */
   drawDeviceLabels() {
-    // showLabels設定がオフの場合は表示しない
-    if (!this.projectManager.settings.showLabels) {
+    // showDeviceLabels設定がオフの場合は表示しない
+    if (!this.projectManager.settings.showDeviceLabels) {
       return;
     }
 

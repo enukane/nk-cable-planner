@@ -91,7 +91,8 @@ class Application {
     document.querySelectorAll('input[name="rounding"]').forEach(radio => {
       radio.addEventListener('change', () => this.handleSettingsChange());
     });
-    document.getElementById('show-labels').addEventListener('change', () => this.handleSettingsChange());
+    document.getElementById('show-device-labels').addEventListener('change', () => this.handleSettingsChange());
+    document.getElementById('show-cable-labels').addEventListener('change', () => this.handleSettingsChange());
     document.getElementById('show-grid').addEventListener('change', () => this.handleSettingsChange());
     document.getElementById('show-legend').addEventListener('change', () => this.handleSettingsChange());
 
@@ -760,14 +761,16 @@ class Application {
   handleSettingsChange() {
     const marginRate = parseInt(document.getElementById('margin-rate').value);
     const roundingMode = document.querySelector('input[name="rounding"]:checked').value === 'on';
-    const showLabels = document.getElementById('show-labels').checked;
+    const showDeviceLabels = document.getElementById('show-device-labels').checked;
+    const showCableLabels = document.getElementById('show-cable-labels').checked;
     const showGrid = document.getElementById('show-grid').checked;
     const showLegend = document.getElementById('show-legend').checked;
 
     this.projectManager.updateSettings({
       marginRate,
       roundingMode,
-      showLabels,
+      showDeviceLabels,
+      showCableLabels,
       showGrid,
       showLegend
     });
@@ -1320,7 +1323,15 @@ class Application {
 
     document.getElementById('margin-rate').value = settings.marginRate;
     document.querySelector(`input[name="rounding"][value="${settings.roundingMode ? 'on' : 'off'}"]`).checked = true;
-    document.getElementById('show-labels').checked = settings.showLabels;
+
+    // 後方互換性: showLabelsからshowDeviceLabels/showCableLabelsへの移行
+    const showDeviceLabels = settings.showDeviceLabels !== undefined ? settings.showDeviceLabels :
+                             (settings.showLabels !== undefined ? settings.showLabels : true);
+    const showCableLabels = settings.showCableLabels !== undefined ? settings.showCableLabels :
+                           (settings.showLabels !== undefined ? settings.showLabels : true);
+
+    document.getElementById('show-device-labels').checked = showDeviceLabels;
+    document.getElementById('show-cable-labels').checked = showCableLabels;
     document.getElementById('show-grid').checked = settings.showGrid;
     document.getElementById('show-legend').checked = settings.showLegend !== undefined ? settings.showLegend : true;
   }
