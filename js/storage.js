@@ -165,14 +165,7 @@ export class StorageManager {
     // BOM付きUTF-8でエンコード（Excel対応）
     const bom = '\uFEFF';
     const blob = new Blob([bom + csv], { type: 'text/csv;charset=utf-8;' });
-    const url = this.createObjectURL(blob);
-
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.click();
-
-    URL.revokeObjectURL(url);
+    return this.saveBlob(blob, filename);
   }
 
   /**
@@ -181,15 +174,7 @@ export class StorageManager {
    * @param {string} filename - ファイル名
    */
   downloadJSON(data, filename) {
-    const blob = this.createJsonBlob(data);
-    const url = this.createObjectURL(blob);
-
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.click();
-
-    URL.revokeObjectURL(url);
+    return this.saveBlob(this.createJsonBlob(data), filename);
   }
 
   /**
@@ -197,11 +182,49 @@ export class StorageManager {
    * @param {string} dataUrl - Data URL
    * @param {string} filename - ファイル名
    */
-  downloadScreenshot(dataUrl, filename) {
+  async downloadScreenshot(dataUrl, filename) {
+    const blob = await (await fetch(dataUrl)).blob();
+    return this.saveBlob(blob, filename);
+  }
+
+  /**
+   * Blobを名前を付けて保存
+   * 対応ブラウザではOSの保存ダイアログを使い、非対応ブラウザではファイル名を入力させてダウンロードする
+   * @param {Blob} blob - Blobオブジェクト
+   * @param {string} defaultName - 初期値とするファイル名（拡張子付き）
+   */
+  async saveBlob(blob, defaultName) {
+    const ext = defaultName.slice(defaultName.lastIndexOf('.'));
+
+    if (window.showSaveFilePicker) {
+      try {
+        const handle = await window.showSaveFilePicker({
+          suggestedName: defaultName,
+          types: [{ accept: { [blob.type.split(';')[0]]: [ext] } }]
+        });
+        const writable = await handle.createWritable();
+        await writable.write(blob);
+        await writable.close();
+        return;
+      } catch (error) {
+        if (error.name === 'AbortError') return; // キャンセル
+        console.error(error); // 保存ダイアログが使えない場合は下のダウンロードで保存
+      }
+    }
+
+    const input = prompt('Enter file name:', defaultName);
+    if (input === null) return; // キャンセル
+
+    // 空欄の場合は初期値を使用し、拡張子がなければ補う
+    const name = input.trim() || defaultName;
+    const url = this.createObjectURL(blob);
+
     const a = document.createElement('a');
-    a.href = dataUrl;
-    a.download = filename;
+    a.href = url;
+    a.download = name.toLowerCase().endsWith(ext) ? name : `${name}${ext}`;
     a.click();
+
+    URL.revokeObjectURL(url);
   }
 
   /**
