@@ -88,6 +88,7 @@ class Application {
     document.getElementById('btn-zoom-in').addEventListener('click', () => this.handleZoomIn());
     document.getElementById('btn-zoom-out').addEventListener('click', () => this.handleZoomOut());
     document.getElementById('btn-zoom-reset').addEventListener('click', () => this.handleZoomReset());
+    document.getElementById('btn-zoom-fit').addEventListener('click', () => this.handleZoomFit());
 
     // 設定変更
     document.getElementById('margin-rate').addEventListener('change', (e) => this.handleSettingsChange());
@@ -800,6 +801,12 @@ class Application {
 
   handleZoomReset() {
     this.renderer.resetZoom();
+    this.updateZoomDisplay();
+    this.render();
+  }
+
+  handleZoomFit() {
+    this.renderer.fitToImage();
     this.updateZoomDisplay();
     this.render();
   }

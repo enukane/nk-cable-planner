@@ -76,6 +76,22 @@ export class CanvasRenderer {
   }
 
   /**
+   * 背景画像全体がCanvasに収まるようにズームし、中央に配置する
+   */
+  fitToImage() {
+    const image = this.projectManager.image;
+    if (!image) {
+      this.resetZoom();
+      return;
+    }
+
+    // 縦横のうち先にCanvasの端に届く方に合わせる
+    this.zoom = Math.min(this.canvas.width / image.width, this.canvas.height / image.height);
+    this.panX = (this.canvas.width - image.width * this.zoom) / 2;
+    this.panY = (this.canvas.height - image.height * this.zoom) / 2;
+  }
+
+  /**
    * Canvasをクリア
    */
   clear() {

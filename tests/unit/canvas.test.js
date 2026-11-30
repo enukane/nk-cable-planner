@@ -101,6 +101,29 @@ describe('Canvas描画', () => {
       expect(renderer.panX).toBe(0);
       expect(renderer.panY).toBe(0);
     });
+
+    it('横長の画像は幅に合わせて中央に配置する', () => {
+      projectManager.setImage('data:image/png;base64,abc', 1600, 600);
+      renderer.fitToImage();
+      expect(renderer.zoom).toBe(0.5);
+      expect(renderer.panX).toBe(0);
+      expect(renderer.panY).toBe(150);
+    });
+
+    it('縦長の画像は高さに合わせて中央に配置する', () => {
+      projectManager.setImage('data:image/png;base64,abc', 300, 1200);
+      renderer.fitToImage();
+      expect(renderer.zoom).toBe(0.5);
+      expect(renderer.panX).toBe(325);
+      expect(renderer.panY).toBe(0);
+    });
+
+    it('画像がない場合はリセットと同じになる', () => {
+      renderer.zoomIn();
+      renderer.fitToImage();
+      expect(renderer.zoom).toBe(1.0);
+      expect(renderer.panX).toBe(0);
+    });
   });
 
   describe('座標変換', () => {
