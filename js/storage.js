@@ -48,6 +48,65 @@ export class StorageManager {
   }
 
   /**
+   * 名前を付けてローカルストレージに保存（同名は上書き）
+   * @param {string} name - プロジェクト名
+   * @param {Object} data - 保存するデータ
+   */
+  saveNamed(name, data) {
+    const entry = { savedAt: new Date().toISOString(), data };
+    localStorage.setItem(CONSTANTS.NAMED_STORAGE_PREFIX + name, JSON.stringify(entry));
+  }
+
+  /**
+   * 名前付き保存の一覧を取得
+   * @returns {Array<{name: string, savedAt: string}>} 保存日時の新しい順
+   */
+  listNamed() {
+    const prefix = CONSTANTS.NAMED_STORAGE_PREFIX;
+    const list = [];
+
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key.startsWith(prefix)) continue;
+
+      try {
+        // ponytail: 保存日時を得るため全件をJSON解析する。件数が増えて遅くなったら日時を別キーに持つ
+        const entry = JSON.parse(localStorage.getItem(key));
+        if (entry && entry.savedAt && entry.data) {
+          list.push({ name: key.slice(prefix.length), savedAt: entry.savedAt });
+        }
+      } catch (error) {
+        // 壊れた項目は一覧に出さない
+      }
+    }
+
+    return list.sort((a, b) => b.savedAt.localeCompare(a.savedAt));
+  }
+
+  /**
+   * 名前付き保存から読込
+   * @param {string} name - プロジェクト名
+   * @returns {Object|null} 読み込んだデータ
+   */
+  loadNamed(name) {
+    try {
+      const json = localStorage.getItem(CONSTANTS.NAMED_STORAGE_PREFIX + name);
+      return json ? JSON.parse(json).data || null : null;
+    } catch (error) {
+      console.error('Failed to load from localStorage:', error);
+      return null;
+    }
+  }
+
+  /**
+   * 名前付き保存を削除
+   * @param {string} name - プロジェクト名
+   */
+  deleteNamed(name) {
+    localStorage.removeItem(CONSTANTS.NAMED_STORAGE_PREFIX + name);
+  }
+
+  /**
    * プロジェクトファイル名を生成
    * @param {Date} date - 日付（省略時は現在時刻）
    * @returns {string} ファイル名

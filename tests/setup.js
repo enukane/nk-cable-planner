@@ -1,5 +1,22 @@
 import { beforeAll, afterEach } from 'vitest';
 
+// Node.js 25以降はグローバルのlocalStorage（起動オプションなしではundefined）が
+// jsdomのlocalStorageを隠すため、使えない場合はメモリ上の代替を差し込む
+if (typeof localStorage === 'undefined') {
+  const store = new Map();
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (key) => (store.has(key) ? store.get(key) : null),
+      setItem: (key, value) => { store.set(key, String(value)); },
+      removeItem: (key) => { store.delete(key); },
+      clear: () => store.clear(),
+      key: (index) => [...store.keys()][index] ?? null,
+      get length() { return store.size; }
+    }
+  });
+}
+
 // Canvas APIのモック
 beforeAll(() => {
   HTMLCanvasElement.prototype.getContext = () => ({

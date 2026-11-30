@@ -54,6 +54,9 @@ class Application {
     document.getElementById('btn-new').addEventListener('click', () => this.handleNew());
     document.getElementById('btn-export').addEventListener('click', () => this.handleExport());
     document.getElementById('btn-import').addEventListener('click', () => this.handleImport());
+    document.getElementById('btn-projects').addEventListener('click', () => this.handleProjects());
+    document.getElementById('projects-save-form').addEventListener('submit', (e) => this.handleProjectSave(e));
+    document.getElementById('btn-projects-close').addEventListener('click', () => document.getElementById('projects-dialog').close());
     document.getElementById('btn-screenshot').addEventListener('click', () => this.handleScreenshot());
     document.getElementById('btn-csv').addEventListener('click', () => this.handleCSV());
 
@@ -825,9 +828,127 @@ class Application {
     document.getElementById('btn-cable-detail-ortho').disabled = true;
     document.getElementById('btn-cable-simple').disabled = true;
 
+    this.currentProjectName = null;
     this.storageManager.clearLocal();
     this.render();
     this.updateUI();
+  }
+
+  /**
+   * プロジェクトデータを画面に適用
+   * @param {Object} data - プロジェクトデータ
+   * @param {string|null} name - 名前付き保存から読み込んだ場合のプロジェクト名
+   */
+  applyProjectData(data, name = null) {
+    this.projectManager.importData(data);
+    this.currentProjectName = name;
+    this.renderer.backgroundImage = null;
+    this.renderer.selectedDeviceId = null;
+    this.renderer.selectedCableId = null;
+
+    // 配線ボタンは縮尺が設定済みのときだけ有効
+    const noScale = !this.projectManager.hasScale();
+    document.getElementById('btn-cable-detail').disabled = noScale;
+    document.getElementById('btn-cable-detail-ortho').disabled = noScale;
+    document.getElementById('btn-cable-simple').disabled = noScale;
+
+    this.saveToLocalStorage();
+    this.render();
+    this.updateUI();
+    this.updateSettingsUI();
+  }
+
+  /**
+   * プロジェクト一覧ダイアログを開く
+   */
+  handleProjects() {
+    document.getElementById('project-name').value = this.currentProjectName || '';
+    this.renderProjectList();
+    document.getElementById('projects-dialog').showModal();
+  }
+
+  /**
+   * 現在のプロジェクトを名前を付けて保存
+   */
+  handleProjectSave(event) {
+    event.preventDefault();
+
+    const name = document.getElementById('project-name').value.trim();
+    if (!name) return;
+
+    const exists = this.storageManager.listNamed().some(project => project.name === name);
+    if (exists && !confirm(`Overwrite project "${name}"?`)) return;
+
+    try {
+      this.storageManager.saveNamed(name, this.projectManager.exportData());
+      this.currentProjectName = name;
+    } catch (error) {
+      alert(ERROR_MESSAGES.STORAGE_FULL);
+      console.error(error);
+    }
+
+    this.renderProjectList();
+  }
+
+  /**
+   * 保存済みプロジェクトの一覧を描画
+   */
+  renderProjectList() {
+    const items = this.storageManager.listNamed().map(({ name, savedAt }) => {
+      const nameEl = document.createElement('span');
+      nameEl.className = 'project-name';
+      nameEl.textContent = name;
+
+      const dateEl = document.createElement('span');
+      dateEl.className = 'project-date';
+      dateEl.textContent = new Date(savedAt).toLocaleString();
+
+      const loadBtn = document.createElement('button');
+      loadBtn.textContent = 'Load';
+      loadBtn.addEventListener('click', () => this.handleProjectLoad(name));
+
+      const deleteBtn = document.createElement('button');
+      deleteBtn.textContent = 'Delete';
+      deleteBtn.addEventListener('click', () => this.handleProjectDelete(name));
+
+      const li = document.createElement('li');
+      li.append(nameEl, dateEl, loadBtn, deleteBtn);
+      return li;
+    });
+
+    if (items.length === 0) {
+      const li = document.createElement('li');
+      li.textContent = 'No saved projects';
+      items.push(li);
+    }
+
+    document.getElementById('projects-list').replaceChildren(...items);
+  }
+
+  /**
+   * 保存済みプロジェクトを読込
+   */
+  handleProjectLoad(name) {
+    if (!confirm(`Load project "${name}"?\nUnsaved data will be lost.`)) return;
+
+    const data = this.storageManager.loadNamed(name);
+    try {
+      this.applyProjectData(data, name);
+      document.getElementById('projects-dialog').close();
+    } catch (error) {
+      alert(ERROR_MESSAGES.FILE_PARSE_ERROR);
+      console.error(error);
+    }
+  }
+
+  /**
+   * 保存済みプロジェクトを削除
+   */
+  handleProjectDelete(name) {
+    if (!confirm(`Delete project "${name}"?`)) return;
+
+    this.storageManager.deleteNamed(name);
+    this.renderProjectList();
   }
 
   /**
@@ -857,22 +978,7 @@ class Application {
       const content = await this.storageManager.readFile(file);
       const data = JSON.parse(content);
 
-      this.projectManager.importData(data);
-      this.renderer.backgroundImage = null;
-      this.renderer.selectedDeviceId = null;
-      this.renderer.selectedCableId = null;
-
-      // 配線ボタンの有効化
-      if (this.projectManager.hasScale()) {
-        document.getElementById('btn-cable-detail').disabled = false;
-        document.getElementById('btn-cable-detail-ortho').disabled = false;
-        document.getElementById('btn-cable-simple').disabled = false;
-      }
-
-      this.saveToLocalStorage();
-      this.render();
-      this.updateUI();
-      this.updateSettingsUI();
+      this.applyProjectData(data);
     } catch (error) {
       alert(ERROR_MESSAGES.FILE_PARSE_ERROR);
       console.error(error);

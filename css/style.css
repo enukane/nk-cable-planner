@@ -510,6 +510,59 @@ header h1 {
   background-color: #e0e0e0;
 }
 
+/* プロジェクト一覧ダイアログ */
+#projects-dialog {
+  border: none;
+  margin: auto;
+}
+
+#projects-dialog::backdrop {
+  background-color: rgba(0,0,0,0.5);
+}
+
+.projects-save,
+#projects-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.projects-save input[type="text"] {
+  flex: 1;
+  width: auto;
+  margin-top: 0;
+}
+
+.projects-save button,
+#projects-list button {
+  padding: 6px 12px;
+  cursor: pointer;
+}
+
+#projects-list {
+  list-style: none;
+  margin-top: 15px;
+  padding: 0;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+#projects-list li {
+  padding: 6px 0;
+  border-top: 1px solid #eee;
+  font-size: 14px;
+}
+
+#projects-list .project-name {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+#projects-list .project-date {
+  color: #888;
+  font-size: 12px;
+}
+
 /* エラーメッセージ */
 .error-message {
   color: #d32f2f;

@@ -118,6 +118,7 @@ export const CONSTANTS = {
 
   // ローカルストレージキー
   STORAGE_KEY: 'cableProjectData',
+  NAMED_STORAGE_PREFIX: 'cableProject:', // 名前付き保存のキー接頭辞
 
   // ファイル名プレフィックス
   PROJECT_FILE_PREFIX: 'project',

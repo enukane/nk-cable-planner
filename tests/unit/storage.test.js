@@ -76,6 +76,51 @@ describe('ストレージ管理', () => {
     });
   });
 
+  describe('名前付き保存', () => {
+    it('保存・一覧・読込・削除ができる', () => {
+      const data = { version: '1.0', devices: [{ id: '1' }] };
+
+      storageManager.saveNamed('venue-a', data);
+
+      expect(storageManager.listNamed().map(p => p.name)).toEqual(['venue-a']);
+      expect(storageManager.loadNamed('venue-a')).toEqual(data);
+
+      storageManager.deleteNamed('venue-a');
+
+      expect(storageManager.listNamed()).toEqual([]);
+      expect(storageManager.loadNamed('venue-a')).toBeNull();
+    });
+
+    it('同名で保存すると上書きされる', () => {
+      storageManager.saveNamed('venue-a', { version: '1.0', devices: [] });
+      storageManager.saveNamed('venue-a', { version: '1.0', devices: [{ id: '1' }] });
+
+      expect(storageManager.listNamed()).toHaveLength(1);
+      expect(storageManager.loadNamed('venue-a').devices).toHaveLength(1);
+    });
+
+    it('一覧は保存日時の新しい順に並ぶ', () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+      storageManager.saveNamed('old', { version: '1.0' });
+      vi.setSystemTime(new Date('2026-01-02T00:00:00Z'));
+      storageManager.saveNamed('new', { version: '1.0' });
+      vi.useRealTimers();
+
+      expect(storageManager.listNamed().map(p => p.name)).toEqual(['new', 'old']);
+    });
+
+    it('自動保存と壊れた項目は一覧に含めない', () => {
+      storageManager.saveToLocal({ version: '1.0' });
+      localStorage.setItem('cableProject:broken', 'invalid json');
+      localStorage.setItem('cableProject:empty', '{}');
+      storageManager.saveNamed('venue-a', { version: '1.0' });
+
+      expect(storageManager.listNamed().map(p => p.name)).toEqual(['venue-a']);
+      expect(storageManager.loadNamed('broken')).toBeNull();
+    });
+  });
+
   describe('ファイル名生成', () => {
     it('プロジェクトファイル名を生成できる', () => {
       const date = new Date('2025-01-15T14:30:45');
