@@ -110,6 +110,8 @@ export class CanvasRenderer {
 
     if (!this.backgroundImage) {
       this.backgroundImage = new Image();
+      // 読込は非同期のため、完了した時点で再描画する
+      this.backgroundImage.onload = () => this.render();
       this.backgroundImage.src = this.projectManager.image.dataUrl;
     }
 
