@@ -22,7 +22,7 @@ export const CONSTANTS = {
   },
 
   // 機器アイコンサイズ
-  DEVICE_ICON_SIZE: 8,
+  DEVICE_ICON_SIZE: 12,
 
   // 機器カラー（デフォルト）
   DEVICE_COLORS: {
