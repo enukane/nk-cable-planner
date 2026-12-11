@@ -1,14 +1,16 @@
 import { calculateDistance } from './utils.js';
 import { CONSTANTS } from './constants.js';
+import { AnnotationManager } from './annotations.js';
 
 /**
  * プロジェクト管理クラス
  */
 export class ProjectManager {
-  constructor(deviceManager, cableManager) {
+  constructor(deviceManager, cableManager, annotationManager = new AnnotationManager()) {
     this.version = '1.0';
     this.deviceManager = deviceManager;
     this.cableManager = cableManager;
+    this.annotationManager = annotationManager;
     this.image = null;
     this.scale = null;
     this.settings = {
@@ -106,6 +108,7 @@ export class ProjectManager {
       scale: this.scale,
       devices: this.deviceManager.exportData(),
       cables: this.cableManager.exportData(),
+      annotations: this.annotationManager.exportData(),
       settings: { ...this.settings }
     };
   }
@@ -130,6 +133,9 @@ export class ProjectManager {
     if (data.cables) {
       this.cableManager.importData(data.cables);
     }
+
+    // 注釈のない古いデータは「注釈なし」として読む
+    this.annotationManager.importData(data.annotations || []);
 
     if (data.settings) {
       this.settings = { ...data.settings };
@@ -157,6 +163,7 @@ export class ProjectManager {
     this.scale = null;
     this.deviceManager.clear();
     this.cableManager.clear();
+    this.annotationManager.clear();
     this.settings = {
       marginRate: CONSTANTS.DEFAULT_MARGIN_RATE,
       roundingMode: CONSTANTS.DEFAULT_ROUNDING_MODE,
@@ -176,7 +183,8 @@ export class ProjectManager {
       this.image === null &&
       this.scale === null &&
       this.deviceManager.getAllDevices().length === 0 &&
-      this.cableManager.getAllCables().length === 0
+      this.cableManager.getAllCables().length === 0 &&
+      this.annotationManager.getAllAnnotations().length === 0
     );
   }
 }

@@ -18,6 +18,7 @@ export class CanvasRenderer {
     // 選択状態
     this.selectedDeviceId = null;
     this.selectedCableId = null;
+    this.selectedAnnotationId = null;
 
     // 一時描画用
     this.tempPoints = [];
@@ -484,6 +485,11 @@ export class CanvasRenderer {
     }));
     const segments = [];
 
+    // 注釈の枠も避ける
+    this.projectManager.annotationManager.getAllAnnotations().forEach(annotation => {
+      rects.push(this.getAnnotationRect(annotation));
+    });
+
     const deviceManager = this.projectManager.deviceManager;
     this.projectManager.cableManager.getAllCables().forEach(cable => {
       const fromDevice = deviceManager.getDeviceById(cable.fromDeviceId);
@@ -543,21 +549,90 @@ export class CanvasRenderer {
    * @param {{x: number, y: number, w: number, h: number}} rect - ラベル枠
    */
   drawDeviceLabel(device, rect) {
+    this.drawLabelBox(device.name, rect, device.id === this.selectedDeviceId, '#000000');
+  }
+
+  /**
+   * 白背景・枠線付きのラベルを描画（機器ラベルと注釈で共用）
+   * @param {string} text - 表示する文字列
+   * @param {{x: number, y: number, w: number, h: number}} rect - ラベル枠
+   * @param {boolean} isSelected - 選択中かどうか
+   * @param {string} textColor - 文字色
+   */
+  drawLabelBox(text, rect, isSelected, textColor) {
     // 白背景を描画
     this.ctx.fillStyle = '#FFFFFF';
     this.ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
 
     // 枠線を描画（選択されている場合は赤、そうでなければ黒）
-    const isSelected = device.id === this.selectedDeviceId;
     this.ctx.strokeStyle = isSelected ? '#FF0000' : '#000000';
     this.ctx.lineWidth = (isSelected ? 2 : 1) / this.zoom;
     this.ctx.strokeRect(rect.x, rect.y, rect.w, rect.h);
 
-    // 機器名を表示
-    this.ctx.fillStyle = '#000000';
+    // 文字列を表示
+    this.ctx.fillStyle = textColor;
+    this.ctx.font = `${12 / this.zoom}px sans-serif`;
     this.ctx.textAlign = 'center';
     this.ctx.textBaseline = 'top';
-    this.ctx.fillText(device.name, rect.x + rect.w / 2, rect.y + 4 / this.zoom);
+    this.ctx.fillText(text, rect.x + rect.w / 2, rect.y + 4 / this.zoom);
+  }
+
+  /**
+   * 注釈の枠の矩形を取得（注釈の座標が枠の中心）
+   * @param {Object} annotation - 注釈
+   * @returns {{x: number, y: number, w: number, h: number}} 矩形
+   */
+  getAnnotationRect(annotation) {
+    const padding = 4 / this.zoom;
+
+    this.ctx.save();
+    this.ctx.font = `${12 / this.zoom}px sans-serif`;
+    const w = this.ctx.measureText(annotation.text).width + padding * 2;
+    this.ctx.restore();
+    const h = 14 / this.zoom + padding * 2;
+
+    return { x: annotation.x - w / 2, y: annotation.y - h / 2, w, h };
+  }
+
+  /**
+   * 指定座標にある注釈を取得（重なっている場合は後から置いた方）
+   * @param {number} x - X座標
+   * @param {number} y - Y座標
+   * @returns {Object|null} 注釈オブジェクト
+   */
+  getAnnotationAt(x, y) {
+    const annotations = this.projectManager.annotationManager.getAllAnnotations();
+
+    for (let i = annotations.length - 1; i >= 0; i--) {
+      const rect = this.getAnnotationRect(annotations[i]);
+      if (x >= rect.x && x <= rect.x + rect.w && y >= rect.y && y <= rect.y + rect.h) {
+        return annotations[i];
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * 注釈を描画
+   */
+  drawAnnotations() {
+    const annotations = this.projectManager.annotationManager.getAllAnnotations();
+
+    this.ctx.save();
+    this.ctx.translate(this.panX, this.panY);
+    this.ctx.scale(this.zoom, this.zoom);
+
+    annotations.forEach(annotation => {
+      this.drawLabelBox(
+        annotation.text,
+        this.getAnnotationRect(annotation),
+        annotation.id === this.selectedAnnotationId,
+        CONSTANTS.ANNOTATION_TEXT_COLOR
+      );
+    });
+
+    this.ctx.restore();
   }
 
   /**
@@ -725,6 +800,7 @@ export class CanvasRenderer {
     this.drawCables();
     this.drawDevices();
     this.drawDeviceLabels();
+    this.drawAnnotations();
     this.drawLegend();
   }
 

@@ -1,5 +1,6 @@
 import { DeviceManager } from './devices.js';
 import { CableManager } from './cables.js';
+import { AnnotationManager } from './annotations.js';
 import { ProjectManager } from './project.js';
 import { StorageManager } from './storage.js';
 import { CanvasRenderer } from './canvas.js';
@@ -14,7 +15,8 @@ class Application {
     // マネージャー初期化
     this.deviceManager = new DeviceManager();
     this.cableManager = new CableManager();
-    this.projectManager = new ProjectManager(this.deviceManager, this.cableManager);
+    this.annotationManager = new AnnotationManager();
+    this.projectManager = new ProjectManager(this.deviceManager, this.cableManager, this.annotationManager);
     this.storageManager = new StorageManager();
 
     // Canvas初期化
@@ -65,6 +67,7 @@ class Application {
     document.getElementById('btn-pan').addEventListener('click', () => this.setMode(CONSTANTS.MODES.PAN));
     document.getElementById('btn-scale').addEventListener('click', () => this.setMode(CONSTANTS.MODES.SCALE));
     document.getElementById('btn-device').addEventListener('click', () => this.setMode(CONSTANTS.MODES.DEVICE));
+    document.getElementById('btn-annotation').addEventListener('click', () => this.setMode(CONSTANTS.MODES.ANNOTATION));
     document.getElementById('btn-cable-detail').addEventListener('click', () => this.setMode(CONSTANTS.MODES.CABLE_DETAIL));
     document.getElementById('btn-cable-detail-ortho').addEventListener('click', () => this.setMode(CONSTANTS.MODES.CABLE_DETAIL_ORTHO));
     document.getElementById('btn-cable-simple').addEventListener('click', () => this.setMode(CONSTANTS.MODES.CABLE_SIMPLE));
@@ -134,6 +137,7 @@ class Application {
       [CONSTANTS.MODES.PAN]: 'btn-pan',
       [CONSTANTS.MODES.SCALE]: 'btn-scale',
       [CONSTANTS.MODES.DEVICE]: 'btn-device',
+      [CONSTANTS.MODES.ANNOTATION]: 'btn-annotation',
       [CONSTANTS.MODES.CABLE_DETAIL]: 'btn-cable-detail',
       [CONSTANTS.MODES.CABLE_DETAIL_ORTHO]: 'btn-cable-detail-ortho',
       [CONSTANTS.MODES.CABLE_SIMPLE]: 'btn-cable-simple',
@@ -206,6 +210,12 @@ class Application {
     const canvasY = event.clientY - rect.top;
     const realPos = this.renderer.canvasToReal(canvasX, canvasY);
 
+    // 注釈の選択はクリックのたびに外す（注釈をクリックした場合は下で選択し直す）
+    if (this.renderer.selectedAnnotationId) {
+      this.renderer.selectedAnnotationId = null;
+      this.render();
+    }
+
     // PANモードの場合、まずデバイスをチェック
     if (this.state.currentMode === CONSTANTS.MODES.PAN) {
       const device = this.deviceManager.getDeviceAtPosition(realPos.x, realPos.y, CONSTANTS.DEVICE_ICON_SIZE / 2);
@@ -237,6 +247,8 @@ class Application {
       this.handleScaleClick(realPos);
     } else if (this.state.currentMode === CONSTANTS.MODES.DEVICE) {
       this.handleDeviceClick(realPos);
+    } else if (this.state.currentMode === CONSTANTS.MODES.ANNOTATION) {
+      this.handleAnnotationClick(realPos);
     } else if (this.state.currentMode === CONSTANTS.MODES.CABLE_DETAIL ||
                this.state.currentMode === CONSTANTS.MODES.CABLE_DETAIL_ORTHO ||
                this.state.currentMode === CONSTANTS.MODES.CABLE_SIMPLE) {
@@ -244,7 +256,22 @@ class Application {
     } else if (this.state.currentMode === CONSTANTS.MODES.DELETE) {
       this.handleDeleteClick(realPos);
     } else {
-      // VIEW モード: 機器をドラッグ
+      // VIEW モード: 注釈か機器をドラッグ（注釈は機器ラベルより手前に描かれるので先に判定）
+      const annotation = this.renderer.getAnnotationAt(realPos.x, realPos.y);
+      if (annotation) {
+        this.state.isDragging = true;
+        this.state.draggedAnnotation = annotation;
+        // つかんだ位置と枠の中心のずれを保ち、ドラッグ開始時に枠が飛ばないようにする
+        this.state.dragStartX = annotation.x - realPos.x;
+        this.state.dragStartY = annotation.y - realPos.y;
+        this.renderer.selectedAnnotationId = annotation.id;
+        this.renderer.selectedDeviceId = null;
+        this.renderer.selectedCableId = null;
+        this.render();
+        this.updateUI();
+        return;
+      }
+
       const device = this.deviceManager.getDeviceAtPosition(realPos.x, realPos.y, CONSTANTS.DEVICE_ICON_SIZE / 2);
       if (device) {
         this.state.isDragging = true;
@@ -268,7 +295,15 @@ class Application {
     this.state.currentMousePos = realPos;
 
     if (this.state.isDragging) {
-      if (this.state.draggedDevice) {
+      if (this.state.draggedAnnotation) {
+        // 注釈をドラッグ中
+        this.annotationManager.moveAnnotation(
+          this.state.draggedAnnotation.id,
+          realPos.x + this.state.dragStartX,
+          realPos.y + this.state.dragStartY
+        );
+        this.render();
+      } else if (this.state.draggedDevice) {
         // 機器をドラッグ中
         this.deviceManager.moveDevice(this.state.draggedDevice.id, realPos.x, realPos.y);
         this.render();
@@ -303,13 +338,14 @@ class Application {
    * Canvas マウスアップ
    */
   handleCanvasMouseUp(event) {
-    if (this.state.isDragging && this.state.draggedDevice) {
-      // 機器の移動完了
+    if (this.state.isDragging && (this.state.draggedDevice || this.state.draggedAnnotation)) {
+      // 機器・注釈の移動完了
       this.saveToLocalStorage();
     }
 
     this.state.isDragging = false;
     this.state.draggedDevice = null;
+    this.state.draggedAnnotation = null;
     this.canvas.classList.remove('panning');
   }
 
@@ -338,6 +374,15 @@ class Application {
         this.state.tempFromDevice) {
       // 詳細配線完了
       this.finishDetailedCable();
+    } else if (this.state.currentMode === CONSTANTS.MODES.VIEW ||
+               this.state.currentMode === CONSTANTS.MODES.PAN) {
+      // 注釈の文字を編集
+      const rect = this.canvas.getBoundingClientRect();
+      const realPos = this.renderer.canvasToReal(event.clientX - rect.left, event.clientY - rect.top);
+      const annotation = this.renderer.getAnnotationAt(realPos.x, realPos.y);
+      if (annotation) {
+        this.editAnnotation(annotation);
+      }
     }
   }
 
@@ -360,6 +405,9 @@ class Application {
                                           this.state.currentMode === CONSTANTS.MODES.CABLE_DETAIL_ORTHO)) {
       // 詳細配線完了
       this.finishDetailedCable();
+    } else if (event.key === 'Delete' && this.renderer.selectedAnnotationId) {
+      // 選択注釈を削除
+      this.deleteAnnotation(this.renderer.selectedAnnotationId);
     } else if (event.key === 'Delete' && this.renderer.selectedDeviceId) {
       // 選択機器を削除
       this.deleteDevice(this.renderer.selectedDeviceId);
@@ -718,9 +766,64 @@ class Application {
    * 削除クリック処理
    */
   handleDeleteClick(pos) {
+    const annotation = this.renderer.getAnnotationAt(pos.x, pos.y);
+    if (annotation) {
+      this.deleteAnnotation(annotation.id);
+      return;
+    }
+
     const device = this.deviceManager.getDeviceAtPosition(pos.x, pos.y, CONSTANTS.DEVICE_ICON_SIZE / 2);
     if (device) {
       this.deleteDevice(device.id);
+    }
+  }
+
+  /**
+   * 注釈クリック処理（既存の注釈の上なら編集、それ以外は新規追加）
+   */
+  handleAnnotationClick(pos) {
+    const existing = this.renderer.getAnnotationAt(pos.x, pos.y);
+    if (existing) {
+      this.editAnnotation(existing);
+      return;
+    }
+
+    const text = prompt('Enter note text:');
+    if (!text || !text.trim()) return;
+
+    const annotation = this.annotationManager.addAnnotation(text.trim(), pos.x, pos.y);
+    this.renderer.selectedAnnotationId = annotation.id;
+
+    this.saveToLocalStorage();
+    this.render();
+  }
+
+  /**
+   * 注釈の文字を編集
+   */
+  editAnnotation(annotation) {
+    const text = prompt('Edit note text:', annotation.text);
+    if (!text || !text.trim()) return;
+
+    this.annotationManager.updateAnnotationText(annotation.id, text.trim());
+
+    this.saveToLocalStorage();
+    this.render();
+  }
+
+  /**
+   * 注釈を削除
+   */
+  deleteAnnotation(annotationId) {
+    const annotation = this.annotationManager.getAnnotationById(annotationId);
+    if (!annotation) return;
+
+    if (confirm(`Delete note "${annotation.text}"?`)) {
+      this.annotationManager.removeAnnotation(annotationId);
+      this.renderer.selectedAnnotationId = null;
+
+      this.saveToLocalStorage();
+      this.render();
     }
   }
 
@@ -827,6 +930,7 @@ class Application {
     this.projectManager.reset();
     this.renderer.selectedDeviceId = null;
     this.renderer.selectedCableId = null;
+    this.renderer.selectedAnnotationId = null;
     this.renderer.backgroundImage = null;
     this.state.tempPoints = [];
     this.state.tempFromDevice = null;
@@ -852,6 +956,7 @@ class Application {
     this.renderer.backgroundImage = null;
     this.renderer.selectedDeviceId = null;
     this.renderer.selectedCableId = null;
+    this.renderer.selectedAnnotationId = null;
 
     // 配線ボタンは縮尺が設定済みのときだけ有効
     const noScale = !this.projectManager.hasScale();
@@ -1088,6 +1193,7 @@ class Application {
             !e.target.classList.contains('btn-edit-device') &&
             !e.target.classList.contains('btn-edit-device-name')) {
           this.renderer.selectedDeviceId = item.dataset.id;
+          this.renderer.selectedAnnotationId = null;
           this.render();
           this.updateUI();
         }
@@ -1197,6 +1303,7 @@ class Application {
             !e.target.classList.contains('btn-edit-offset') &&
             !e.target.classList.contains('btn-change-color')) {
           this.renderer.selectedCableId = item.dataset.id;
+          this.renderer.selectedAnnotationId = null;
           this.render();
           this.updateUI();
         }

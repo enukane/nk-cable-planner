@@ -227,4 +227,36 @@ describe('プロジェクト管理', () => {
       expect(cableManager.getAllCables()).toHaveLength(0);
     });
   });
+
+  describe('注釈', () => {
+    it('エクスポートに注釈が含まれ、インポートで復元できる', () => {
+      projectManager.annotationManager.addAnnotation('養生テープで固定', 100, 200);
+
+      const data = projectManager.exportData();
+      expect(data.annotations).toHaveLength(1);
+      expect(data.annotations[0]).toMatchObject({ text: '養生テープで固定', x: 100, y: 200 });
+
+      const restored = new ProjectManager(new DeviceManager(), new CableManager());
+      restored.importData(data);
+      expect(restored.annotationManager.getAllAnnotations()).toEqual(data.annotations);
+    });
+
+    it('注釈のない古いデータを読み込むと注釈は空になる', () => {
+      projectManager.annotationManager.addAnnotation('前のプロジェクトの注釈', 0, 0);
+
+      projectManager.importData({ version: '1.0', devices: [], cables: [], settings: {} });
+
+      expect(projectManager.annotationManager.getAllAnnotations()).toEqual([]);
+    });
+
+    it('リセットで注釈が消え、注釈があれば空ではない', () => {
+      expect(projectManager.isEmpty()).toBe(true);
+
+      projectManager.annotationManager.addAnnotation('note', 0, 0);
+      expect(projectManager.isEmpty()).toBe(false);
+
+      projectManager.reset();
+      expect(projectManager.annotationManager.getAllAnnotations()).toEqual([]);
+    });
+  });
 });
