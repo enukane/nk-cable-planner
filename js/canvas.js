@@ -1,4 +1,5 @@
 import { CONSTANTS } from './constants.js';
+import { layoutLabels } from './label-layout.js';
 
 /**
  * Canvas描画クラス
@@ -325,9 +326,9 @@ export class CanvasRenderer {
       return;
     }
 
-    // ラベル位置（中間点）
-    const midX = (fromDevice.x + toDevice.x) / 2;
-    const midY = (fromDevice.y + toDevice.y) / 2;
+    const rect = this.getCableLabelRect(cable, fromDevice, toDevice);
+    const midX = rect.x + rect.w / 2;
+    const midY = rect.y + rect.h / 2;
 
     const length = this.projectManager.settings.roundingMode
       ? cable.roundedLength
@@ -342,13 +343,9 @@ export class CanvasRenderer {
     this.ctx.textAlign = 'center';
     this.ctx.textBaseline = 'middle';
 
-    // 背景サイズを調整
-    const bgWidth = offsetText ? 80 / this.zoom : 60 / this.zoom;
-    const bgHeight = 30 / this.zoom;
-
     // 背景
     this.ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
-    this.ctx.fillRect(midX - bgWidth / 2, midY - bgHeight / 2, bgWidth, bgHeight);
+    this.ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
 
     // テキスト
     this.ctx.fillStyle = '#000000';
@@ -356,6 +353,26 @@ export class CanvasRenderer {
     lines.forEach((line, index) => {
       this.ctx.fillText(line, midX, midY + (index - 0.5) * 12 / this.zoom);
     });
+  }
+
+  /**
+   * 配線ラベルの背景矩形を取得（始点と終点の中間に置く）
+   * @param {Object} cable - ケーブルオブジェクト
+   * @param {Object} fromDevice - 始点機器
+   * @param {Object} toDevice - 終点機器
+   * @returns {{x: number, y: number, w: number, h: number}} 矩形
+   */
+  getCableLabelRect(cable, fromDevice, toDevice) {
+    // オフセット表示がある場合は幅を広げる
+    const w = (cable.offset > 0 ? 80 : 60) / this.zoom;
+    const h = 30 / this.zoom;
+
+    return {
+      x: (fromDevice.x + toDevice.x) / 2 - w / 2,
+      y: (fromDevice.y + toDevice.y) / 2 - h / 2,
+      w,
+      h
+    };
   }
 
   /**
@@ -401,72 +418,146 @@ export class CanvasRenderer {
     }
 
     const devices = this.projectManager.deviceManager.getAllDevices();
+    // 電源アウトレットとLANパッチは名前を表示しない
+    const labeledDevices = devices.filter(device =>
+      device.type !== 'power_outlet' && device.type !== 'lan_patch' && device.name
+    );
 
     this.ctx.save();
     this.ctx.translate(this.panX, this.panY);
     this.ctx.scale(this.zoom, this.zoom);
 
+    // ラベル枠の大きさを測り、重ならない位置を決める
+    // ponytail: 描画のたびに再計算する。機器が増えて重くなったら、機器・配線・ズームの変化時だけ計算する
+    this.ctx.font = `${12 / this.zoom}px sans-serif`;
+    const padding = 4 / this.zoom;
+    const labels = labeledDevices.map(device => ({
+      id: device.id,
+      x: device.x,
+      y: device.y,
+      w: this.ctx.measureText(device.name).width + padding * 2,
+      h: 14 / this.zoom + padding * 2
+    }));
+    const layout = layoutLabels(labels, this.getLabelObstacles(devices), {
+      iconRadius: CONSTANTS.DEVICE_ICON_SIZE / 2,
+      gap: 1 / this.zoom,
+      rings: CONSTANTS.LABEL_LAYOUT_RINGS
+    });
+
+    // 引き出し線はラベルの下に描く
+    labeledDevices.forEach(device => {
+      const rect = layout.get(device.id);
+      if (rect.leader) {
+        this.drawLabelLeader(device, rect);
+      }
+    });
+
     // 選択されていないデバイスを先に描画
-    devices.forEach(device => {
+    labeledDevices.forEach(device => {
       if (device.id === this.selectedDeviceId) {
         return; // 選択デバイスはスキップ
       }
-      this.drawDeviceLabel(device);
+      this.drawDeviceLabel(device, layout.get(device.id));
     });
 
     // 選択されたデバイスを最後に描画（最前面）
-    const selectedDevice = devices.find(device => device.id === this.selectedDeviceId);
+    const selectedDevice = labeledDevices.find(device => device.id === this.selectedDeviceId);
     if (selectedDevice) {
-      this.drawDeviceLabel(selectedDevice);
+      this.drawDeviceLabel(selectedDevice, layout.get(selectedDevice.id));
     }
 
     this.ctx.restore();
   }
 
   /**
-   * 個別の機器ラベルを描画
+   * 機器ラベルが避ける対象を集める
+   * @param {Array} devices - 全機器
+   * @returns {{rects: Array, segments: Array}} 機器マークと配線ラベルの矩形、配線の線分
    */
-  drawDeviceLabel(device) {
-    // 電源アウトレットとLANパッチは名前を表示しない
-    if (device.type === 'power_outlet' || device.type === 'lan_patch' || !device.name) {
+  getLabelObstacles(devices) {
+    const half = CONSTANTS.DEVICE_ICON_SIZE / 2;
+    const rects = devices.map(device => ({
+      x: device.x - half,
+      y: device.y - half,
+      w: half * 2,
+      h: half * 2
+    }));
+    const segments = [];
+
+    const deviceManager = this.projectManager.deviceManager;
+    this.projectManager.cableManager.getAllCables().forEach(cable => {
+      const fromDevice = deviceManager.getDeviceById(cable.fromDeviceId);
+      const toDevice = deviceManager.getDeviceById(cable.toDeviceId);
+
+      if (!fromDevice || !toDevice) {
+        return;
+      }
+
+      const waypoints = cable.mode === 'detailed' && cable.waypoints ? cable.waypoints : [];
+      const points = [fromDevice, ...waypoints, toDevice];
+      for (let i = 1; i < points.length; i++) {
+        segments.push({ x1: points[i - 1].x, y1: points[i - 1].y, x2: points[i].x, y2: points[i].y });
+      }
+
+      if (this.projectManager.settings.showCableLabels) {
+        rects.push(this.getCableLabelRect(cable, fromDevice, toDevice));
+      }
+    });
+
+    return { rects, segments };
+  }
+
+  /**
+   * 機器マークと離れたラベルを結ぶ引き出し線（点線）を描画
+   * @param {Object} device - 機器
+   * @param {{x: number, y: number, w: number, h: number}} rect - ラベル枠
+   */
+  drawLabelLeader(device, rect) {
+    // ラベル枠上で機器に最も近い点
+    const toX = Math.min(Math.max(device.x, rect.x), rect.x + rect.w);
+    const toY = Math.min(Math.max(device.y, rect.y), rect.y + rect.h);
+    const length = Math.hypot(toX - device.x, toY - device.y);
+    const radius = CONSTANTS.DEVICE_ICON_SIZE / 2;
+
+    if (length <= radius) {
       return;
     }
 
-    const radius = CONSTANTS.DEVICE_ICON_SIZE / 2;
-    const textY = device.y + radius + 5 / this.zoom;
+    // 機器マークの縁から引く
+    this.ctx.strokeStyle = '#666666';
+    this.ctx.lineWidth = 1 / this.zoom;
+    this.ctx.setLineDash([3 / this.zoom, 3 / this.zoom]);
+    this.ctx.beginPath();
+    this.ctx.moveTo(
+      device.x + (toX - device.x) * radius / length,
+      device.y + (toY - device.y) * radius / length
+    );
+    this.ctx.lineTo(toX, toY);
+    this.ctx.stroke();
+    this.ctx.setLineDash([]);
+  }
 
-    // テキストサイズを測定
-    this.ctx.font = `${12 / this.zoom}px sans-serif`;
-    const textMetrics = this.ctx.measureText(device.name);
-    const textWidth = textMetrics.width;
-    const textHeight = 14 / this.zoom;
-    const padding = 4 / this.zoom;
-
+  /**
+   * 個別の機器ラベルを描画
+   * @param {Object} device - 機器
+   * @param {{x: number, y: number, w: number, h: number}} rect - ラベル枠
+   */
+  drawDeviceLabel(device, rect) {
     // 白背景を描画
     this.ctx.fillStyle = '#FFFFFF';
-    this.ctx.fillRect(
-      device.x - textWidth / 2 - padding,
-      textY - padding,
-      textWidth + padding * 2,
-      textHeight + padding * 2
-    );
+    this.ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
 
     // 枠線を描画（選択されている場合は赤、そうでなければ黒）
     const isSelected = device.id === this.selectedDeviceId;
     this.ctx.strokeStyle = isSelected ? '#FF0000' : '#000000';
     this.ctx.lineWidth = (isSelected ? 2 : 1) / this.zoom;
-    this.ctx.strokeRect(
-      device.x - textWidth / 2 - padding,
-      textY - padding,
-      textWidth + padding * 2,
-      textHeight + padding * 2
-    );
+    this.ctx.strokeRect(rect.x, rect.y, rect.w, rect.h);
 
     // 機器名を表示
     this.ctx.fillStyle = '#000000';
     this.ctx.textAlign = 'center';
     this.ctx.textBaseline = 'top';
-    this.ctx.fillText(device.name, device.x, textY);
+    this.ctx.fillText(device.name, rect.x + rect.w / 2, rect.y + 4 / this.zoom);
   }
 
   /**

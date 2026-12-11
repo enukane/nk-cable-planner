@@ -108,6 +108,9 @@ export const CONSTANTS = {
   MAX_ZOOM: 5.0,
   ZOOM_STEP: 0.1,
 
+  // 機器ラベルの自動配置で試す距離の段数（1段 = ラベルの高さ1つ分）
+  LABEL_LAYOUT_RINGS: 4,
+
   // 背景画像の不透明度（1.0で不透明）
   BACKGROUND_IMAGE_OPACITY: 0.6,
 
