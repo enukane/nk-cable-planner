@@ -108,6 +108,9 @@ export const CONSTANTS = {
   MAX_ZOOM: 5.0,
   ZOOM_STEP: 0.1,
 
+  // 背景画像の不透明度（1.0で不透明）
+  BACKGROUND_IMAGE_OPACITY: 0.6,
+
   // デフォルト設定
   DEFAULT_MARGIN_RATE: 10,
   DEFAULT_ROUNDING_MODE: true,

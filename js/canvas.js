@@ -120,6 +120,8 @@ export class CanvasRenderer {
     this.ctx.scale(this.zoom, this.zoom);
 
     if (this.backgroundImage.complete) {
+      // 配線を際立たせるため、背景画像を少し薄く描く
+      this.ctx.globalAlpha = CONSTANTS.BACKGROUND_IMAGE_OPACITY;
       this.ctx.drawImage(
         this.backgroundImage,
         0,
