@@ -578,7 +578,7 @@ export class CanvasRenderer {
   }
 
   /**
-   * 注釈の枠の矩形を取得（注釈の座標が枠の中心）
+   * 注釈の枠の矩形を取得（注釈の座標が枠の左端中央で、文字数に応じて右へ伸びる）
    * @param {Object} annotation - 注釈
    * @returns {{x: number, y: number, w: number, h: number}} 矩形
    */
@@ -591,7 +591,7 @@ export class CanvasRenderer {
     this.ctx.restore();
     const h = 14 / this.zoom + padding * 2;
 
-    return { x: annotation.x - w / 2, y: annotation.y - h / 2, w, h };
+    return { x: annotation.x, y: annotation.y - h / 2, w, h };
   }
 
   /**

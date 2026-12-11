@@ -11,8 +11,8 @@ export class AnnotationManager {
   /**
    * 注釈を追加
    * @param {string} text - 注釈の文字列
-   * @param {number} x - X座標（枠の中心）
-   * @param {number} y - Y座標（枠の中心）
+   * @param {number} x - X座標（枠の左端）
+   * @param {number} y - Y座標（枠の上下中央）
    * @returns {Object} 追加した注釈オブジェクト
    */
   addAnnotation(text, x, y) {

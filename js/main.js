@@ -261,7 +261,7 @@ class Application {
       if (annotation) {
         this.state.isDragging = true;
         this.state.draggedAnnotation = annotation;
-        // つかんだ位置と枠の中心のずれを保ち、ドラッグ開始時に枠が飛ばないようにする
+        // つかんだ位置と注釈の基準点（左端中央）のずれを保ち、ドラッグ開始時に枠が飛ばないようにする
         this.state.dragStartX = annotation.x - realPos.x;
         this.state.dragStartY = annotation.y - realPos.y;
         this.renderer.selectedAnnotationId = annotation.id;

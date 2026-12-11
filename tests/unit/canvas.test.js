@@ -259,12 +259,13 @@ describe('Canvas描画', () => {
       ctx.measureText.mockReturnValue({ width: 40 });
       const annotation = projectManager.annotationManager.addAnnotation('note', 100, 100);
 
-      // 枠は幅48（文字40 + 余白4×2）・高さ22で、(100, 100) が中心
-      expect(renderer.getAnnotationRect(annotation)).toEqual({ x: 76, y: 89, w: 48, h: 22 });
+      // 枠は幅48（文字40 + 余白4×2）・高さ22で、(100, 100) が左端中央
+      expect(renderer.getAnnotationRect(annotation)).toEqual({ x: 100, y: 89, w: 48, h: 22 });
       expect(renderer.getAnnotationAt(100, 100)).toBe(annotation);
-      expect(renderer.getAnnotationAt(77, 110)).toBe(annotation);
-      expect(renderer.getAnnotationAt(130, 100)).toBeNull();
-      expect(renderer.getAnnotationAt(100, 115)).toBeNull();
+      expect(renderer.getAnnotationAt(147, 110)).toBe(annotation);
+      expect(renderer.getAnnotationAt(95, 100)).toBeNull(); // 基準点より左には伸びない
+      expect(renderer.getAnnotationAt(150, 100)).toBeNull();
+      expect(renderer.getAnnotationAt(110, 115)).toBeNull();
     });
 
     it('重なっている場合は後から置いた注釈を返す', () => {
@@ -272,7 +273,7 @@ describe('Canvas描画', () => {
       projectManager.annotationManager.addAnnotation('first', 100, 100);
       const second = projectManager.annotationManager.addAnnotation('second', 105, 100);
 
-      expect(renderer.getAnnotationAt(102, 100)).toBe(second);
+      expect(renderer.getAnnotationAt(110, 100)).toBe(second);
     });
 
     it('注釈の文字を紫で描画する', () => {
